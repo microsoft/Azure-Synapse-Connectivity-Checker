@@ -52,7 +52,8 @@
                  # Version 1.6 RELEASED #
     - 2026-06-03 - Improved Fabric connection test including redirect endpoint and simpler TLS test
                  # Version 1.7 RELEASED #
-
-# KNOW ISSUES / TO DO
-    - Sign code
-    - Create a good way to test port 11000 without making real connection as TR is dynamic
+    - 2026-12-23 - Updates to satisfy MSFT internal security validation. There was not a real risk as user running script was same typing the parameters, but fixing anyway
+     - Security Fixes
+        - [CWE-918] Server-Side Request Forgery (SSRF)
+        - [CWE-74] Improper Neutralization of Special Elements in Output Used by a Downstream Component ('Injection')
+        

@@ -5,7 +5,7 @@
     Author: Sergio Fonseca
     Twitter @FonsecaSergio
     Email: sergio.fonseca@microsoft.com
-    Last Updated: 2024-07-02
+    Last Updated: 2026-12-23
 
     ## Copyright (c) Microsoft Corporation.
     #Licensed under the MIT license.
@@ -50,7 +50,7 @@ if ($null -ne $parameters) {
     $ServerlessPoolDBName = $parameters['ServerlessPoolDBName']
 }
 
-if([string]::IsNullOrEmpty($WorkspaceName) -or $WorkspaceName -eq "WORKSPACENAME") 
+if([string]::IsNullOrEmpty($WorkspaceName) -or $WorkspaceName -eq "WORKSPACENAME" -or $WorkspaceName -eq "REPLACEWORKSPACENAME")
 {
     Write-Error "ERROR:: WorkspaceName is mandatory"
     Break
@@ -61,6 +61,18 @@ if([string]::IsNullOrEmpty($SubscriptionID) -or $SubscriptionID -eq "de41dc76-xx
     Write-Error "ERROR:: SubscriptionID is mandatory"
     Break
 }
+
+# WorkspaceName is used to build DNS and HTTPS destinations, so accept only a
+# valid Synapse workspace name rather than an arbitrary hostname or URI.
+if ($WorkspaceName -isnot [string] -or $WorkspaceName -notmatch '(?i)\A(?=.{1,50}\z)[a-z0-9](?:[a-z0-9-]{0,48}[a-z0-9])?\z') {
+    throw "ERROR:: WorkspaceName must be a 1-50 character Synapse workspace name containing only letters, numbers, and internal hyphens"
+}
+
+$parsedSubscriptionID = [guid]::Empty
+if (-not [guid]::TryParse($SubscriptionID, [ref]$parsedSubscriptionID)) {
+    throw "ERROR:: SubscriptionID must be a valid GUID"
+}
+$SubscriptionID = $parsedSubscriptionID.ToString("D")
 
 
 Clear-Host
@@ -1096,6 +1108,17 @@ if($isAzModuleInstalled)
                 }
                 
                 break
+            }
+        }
+
+        if ($null -ne $SQLEndpoint) {
+            $expectedSqlEndpoints = @(
+                "$WorkspaceName.sql.azuresynapse.net",
+                "$WorkspaceName.database.windows.net"
+            )
+            if ($SQLEndpoint -isnot [string] -or $expectedSqlEndpoints -notcontains $SQLEndpoint) {
+                $SQLEndpoint = $null
+                throw "SQL endpoint returned by Azure management API does not match the selected workspace"
             }
         }
 
