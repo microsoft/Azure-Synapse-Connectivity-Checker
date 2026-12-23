@@ -5,7 +5,7 @@
     Author: Sergio Fonseca
     Twitter @FonsecaSergio
     Email: sergio.fonseca@microsoft.com
-    Last Updated: 2026-06-09
+    Last Updated: 2026-12-23
 
     ## Copyright (c) Microsoft Corporation.
     #Licensed under the MIT license.
@@ -42,6 +42,8 @@ using namespace System.Net
 # Parameter region for when script is run directly
 $FabricEndpoint = "xxxx-xxxx.datawarehouse.fabric.microsoft.com" # Enter your Fabric SQL Endpoint
 $WorkspaceID = "xxxxxxxxxxxxxxxxxx" # You can get id from Fabric URL like https://app.fabric.microsoft.com/groups/<WORKSPACEID>/mirroredwarehouses/xxxxxxx?experience=power-bi
+
+
 ####################################################################################################################################################
 
 # Parameter region when Invoke-Command is used
@@ -64,6 +66,18 @@ if([string]::IsNullOrEmpty($WorkspaceID) -or $WorkspaceID -eq "xxxxxxxxxxxxxxxxx
     Write-Error "ERROR:: Workspace ID is mandatory"
     Break
 }
+
+# Only accept the Fabric SQL endpoint hostname format. This value is used as the
+# destination for DNS, TCP, TLS, and SQL connections.
+if ($FabricEndpoint -notmatch '(?i)^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.datawarehouse\.fabric\.microsoft\.com$') {
+    throw "ERROR:: Fabric Endpoint must be a hostname in the *.datawarehouse.fabric.microsoft.com domain"
+}
+
+$parsedWorkspaceID = [guid]::Empty
+if (-not [guid]::TryParse($WorkspaceID, [ref]$parsedWorkspaceID)) {
+    throw "ERROR:: Workspace ID must be a valid GUID"
+}
+$WorkspaceID = $parsedWorkspaceID.ToString("D")
 
 ####################################################################################################################################################
 # Initialization
@@ -388,11 +402,13 @@ function Get-FabricCapacityRedirectEndpoint {
             -Headers @{ Authorization = "Bearer $accessToken" } `
             -ErrorAction Stop
 
-        $CapacityId       = $workspace.capacityId
-        $CapacityIdClean  = $CapacityId -replace "-", ""
-        $RedirectEndpoint = "$CapacityIdClean.pbidedicated.windows.net"
+        $parsedCapacityId = [guid]::Empty
+        if (-not [guid]::TryParse([string]$workspace.capacityId, [ref]$parsedCapacityId)) {
+            throw "Capacity ID returned by Power BI API is not a valid GUID"
+        }
+        $RedirectEndpoint = "$($parsedCapacityId.ToString('N')).pbidedicated.windows.net"
 
-        Write-Host "Capacity ID: $CapacityId"
+        Write-Host "Capacity ID: $parsedCapacityId"
 
         return $RedirectEndpoint
     }
